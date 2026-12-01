@@ -1603,6 +1603,18 @@ Respond ONLY with the JSON array."""
         source: str = "company_website",
     ) -> list[Prospect]:
         """Team-page scrape → ICP-matched, email-resolved, deduped prospects."""
+        # Inbox-only countries (compliance.inbox_only_countries): no named
+        # people at all, only the company's own published inbox.
+        only_inbox, why = await self._inbox_only(company_id)
+        if only_inbox:
+            if not await self._company_uncontacted(company_id):
+                return []
+            inbox = await self._company_inbox_prospect(
+                company_id, domain, company_name, industry, signal_note,
+            )
+            if inbox:
+                logger.info(f"Scout: {domain} is in an {why}; using its published inbox only")
+            return [inbox] if inbox else []
         try:
             team_members = await self._scrape_team_page(domain)
         except Exception as e:
@@ -1697,6 +1709,19 @@ Respond ONLY with the JSON array."""
             }])
         except Exception as e:
             logger.debug(f"LIKELY_OWNER observation failed for {company_id}: {e}")
+
+    async def _inbox_only(self, company_id: str) -> tuple[bool, str]:
+        """Whether this company is in an inbox-only country. A failure to work
+        it out counts as inbox-only when any such countries are set."""
+        from harvey import inbox_only
+        config = getattr(self, "config", None)
+        if not inbox_only.countries(config):
+            return False, ""
+        try:
+            return await inbox_only.for_company(config, self.state, company_id)
+        except Exception as e:
+            logger.debug(f"Inbox-only check failed for {company_id}: {e}")
+            return True, inbox_only.INBOX_ONLY_REASON + " (country check failed)"
 
     async def _company_uncontacted(self, company_id: str) -> bool:
         """True only when the company is on file and has no prospects yet."""

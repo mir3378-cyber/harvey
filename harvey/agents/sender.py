@@ -775,6 +775,17 @@ class Sender:
             colleague = await self.state.colleague_who_replied(prospect.id)
             if colleague:
                 return "cancelled", f"{COLLEAGUE_REPLIED} ({colleague})"
+            # Inbox-only countries: cold email only to a company's published
+            # inbox, whatever source found a named person.
+            if not getattr(prospect, "is_company_inbox", False):
+                from harvey import inbox_only
+                if inbox_only.countries(self.config):
+                    try:
+                        only, why = await inbox_only.for_prospect(self.config, self.state, prospect)
+                    except Exception as e:
+                        only, why = True, f"{inbox_only.INBOX_ONLY_REASON} (country check failed: {e})"
+                    if only:
+                        return "failed", f"{why}: only a company's published inbox may be emailed"
         gate = pre_send_check(
             item["to_email"], item["subject"], self._outgoing_body(item),
             prospect=prospect, allow_risky=allow_risky, kind=item["kind"],

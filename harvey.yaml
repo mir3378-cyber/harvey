@@ -131,6 +131,13 @@ compliance:
   do_not_contact: []
   #   - "competitor.example"
   #   - "jane@acme.example"
+  # Countries where cold email may only go to a company's own published inbox
+  # (info@, office@), never a named person. Two-letter codes. A company whose
+  # country Harvey can't be sure of counts as inbox-only when icp.geography
+  # includes one of these. Checked when finding contacts and again at send time.
+  inbox_only_countries: []
+  #   - "GB"
+  #   - "IE"
   precleared:
     enabled: false
     sender_country: ""          # GB or US: where your business is based
