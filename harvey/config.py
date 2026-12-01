@@ -463,6 +463,31 @@ class ComplianceConfig(BaseModel):
     # send time, so it holds for an email a human already approved, and for
     # replies as well as cold mail — "never contact" means never.
     do_not_contact: list[str] = []
+    # Countries where cold email may only go to a company's own published
+    # inbox (info@, office@), never to a named person, e.g. to keep outreach
+    # in the UK or EU to business contact points. Two-letter codes ("GB",
+    # "IE", "FR"). Enforced when looking for contacts and again at send time.
+    # A company whose country Harvey can't be sure of is treated as inbox-only
+    # whenever icp.geography includes one of these countries.
+    inbox_only_countries: list[str] = []
+
+    @field_validator("inbox_only_countries", mode="before")
+    @classmethod
+    def _inbox_only_codes(cls, v):
+        if v is None:
+            return []
+        if isinstance(v, str):
+            v = [v]
+        if not isinstance(v, (list, tuple)):
+            raise ValueError("must be a list of two-letter country codes")
+        out: list[str] = []
+        for item in v:
+            code = normalize_prospect_country(item)
+            if not code:
+                raise ValueError(f"'{item}' is not a two-letter country code")
+            if code not in out:
+                out.append(code)
+        return out
 
     @field_validator("postal_address", "opt_out_line", mode="before")
     @classmethod
